@@ -1,6 +1,7 @@
 use std::{
     env, fs,
     io::{Read, Write},
+    os::unix::fs::symlink,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
     thread,
@@ -344,6 +345,25 @@ fn system_tests(env: &TestEnv) {
             String::from_utf8_lossy(&out.stderr)
         );
         assert!(proj.join("made-by-container").exists());
+    }
+
+    {
+        // ---- .git must be a directory ----
+        let symlink_proj = tmp.join("git-symlink-proj");
+        fs::create_dir_all(&symlink_proj).unwrap();
+        let symlink_proj_str = symlink_proj.to_str().unwrap();
+        manage_ok(&["create", symlink_proj_str, "--image", "fedora-toolbox"]);
+
+        let outside = tmp.join("git-symlink-outside");
+        fs::create_dir_all(&outside).unwrap();
+
+        symlink(&outside, symlink_proj.join(".git")).unwrap();
+        let out = nbox(&symlink_proj, &["true"]);
+        assert!(!out.status.success(), ".git symlink should be refused");
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert_contains!("refusing .git that is not a directory", &stderr);
+
+        manage_ok(&["delete", symlink_proj_str]);
     }
 
     {

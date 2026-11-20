@@ -139,30 +139,38 @@ fn discover_ro_mounts(root: &Path) -> eyre::Result<BTreeSet<String>> {
         .git_exclude(false);
 
     let found = Arc::new(Mutex::new(Vec::new()));
-    let err = Arc::new(Mutex::new(None));
+    let err = Arc::new(Mutex::new(None::<eyre::Error>));
     builder.build_parallel().run(|| {
         let found = Arc::clone(&found);
         let err = Arc::clone(&err);
         Box::new(move |result| match result {
             Ok(entry) => {
-                let is_git = entry.file_type().is_some_and(|t| t.is_dir())
-                    && entry.file_name() == OsStr::new(".git");
-                if is_git {
-                    found.lock().unwrap().push(entry.path().to_path_buf());
-                    ignore::WalkState::Skip
-                } else {
-                    ignore::WalkState::Continue
+                if entry.file_name() != OsStr::new(".git") {
+                    return ignore::WalkState::Continue;
+                }
+                match entry.file_type() {
+                    Some(t) if t.is_dir() => {
+                        found.lock().unwrap().push(entry.path().to_path_buf());
+                        ignore::WalkState::Skip
+                    }
+                    _ => {
+                        *err.lock().unwrap() = Some(eyre!(
+                            "refusing .git that is not a directory at {}",
+                            entry.path().display()
+                        ));
+                        ignore::WalkState::Quit
+                    }
                 }
             }
             Err(e) => {
-                *err.lock().unwrap() = Some(e);
+                *err.lock().unwrap() = Some(e.into());
                 ignore::WalkState::Quit
             }
         })
     });
 
     if let Some(e) = err.lock().unwrap().take() {
-        return Err(e.into());
+        return Err(e);
     }
 
     let mut rels = BTreeSet::new();
