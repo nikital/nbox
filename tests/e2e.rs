@@ -425,10 +425,12 @@ fn system_tests(env: &TestEnv) {
 
         assert_eq!("ro file\n", nbox_ok(&proj, &["cat", src_file_str]));
 
+        let write_cmd = format!("echo changed >> {src_file_str}");
         assert!(
-            !nbox(&proj, &["touch", src_file_str]).status.success(),
+            !nbox(&proj, &["bash", "-c", &write_cmd]).status.success(),
             "ro file should be read-only"
         );
+        assert_eq!("ro file\n", fs::read_to_string(&src_file).unwrap());
 
         // Unmount the directory; the remaining ro file survives the restart.
         manage_ok(&["umount", proj_str, src_dir_str]);
