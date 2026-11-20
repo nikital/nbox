@@ -344,10 +344,18 @@ impl Mounter {
     fn make_readonly(&mut self, sub: &Path) -> eyre::Result<()> {
         let sub_ffi = CString::new(sub.as_os_str().as_bytes())?;
         unsafe {
-            let tree = crate::linux::open_tree(
+            let subfd = crate::linux::openat2(
                 self.rootfd.as_raw_fd(),
                 &sub_ffi,
-                libc::OPEN_TREE_CLONE | libc::OPEN_TREE_CLOEXEC,
+                libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC,
+                0,
+            )
+            .map(|fd| OwnedFd::from_raw_fd(fd))
+            .with_context(|| format!("openat2 {}", sub.display()))?;
+            let tree = crate::linux::open_tree(
+                subfd.as_raw_fd(),
+                c"",
+                libc::OPEN_TREE_CLONE | libc::OPEN_TREE_CLOEXEC | libc::AT_EMPTY_PATH as c_uint,
             )
             .map(|fd| OwnedFd::from_raw_fd(fd))
             .context("open_tree on subtree")?;
@@ -366,9 +374,9 @@ impl Mounter {
             crate::linux::move_mount(
                 tree.as_raw_fd(),
                 c"",
-                self.rootfd.as_raw_fd(),
-                &sub_ffi,
-                libc::MOVE_MOUNT_F_EMPTY_PATH,
+                subfd.as_raw_fd(),
+                c"",
+                libc::MOVE_MOUNT_F_EMPTY_PATH | libc::MOVE_MOUNT_T_EMPTY_PATH,
             )
             .context("move_mount subtree")?;
         }

@@ -17,6 +17,31 @@ pub(crate) unsafe fn open_tree(dirfd: c_int, path: &CStr, flags: c_uint) -> io::
     }
 }
 
+pub(crate) unsafe fn openat2(
+    dirfd: c_int,
+    path: &CStr,
+    flags: c_int,
+    resolve: u64,
+) -> io::Result<c_int> {
+    let mut how: libc::open_how = unsafe { std::mem::zeroed() };
+    how.flags = flags as u64;
+    how.resolve = resolve;
+    unsafe {
+        let ret = libc::syscall(
+            libc::SYS_openat2,
+            dirfd,
+            path.as_ptr(),
+            &how as *const libc::open_how,
+            std::mem::size_of_val(&how),
+        );
+        if ret < 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(ret as _)
+        }
+    }
+}
+
 pub(crate) unsafe fn mount_setattr(
     dirfd: c_int,
     path: &CStr,
