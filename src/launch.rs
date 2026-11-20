@@ -1,10 +1,14 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     env,
-    ffi::{CString, OsStr, c_int, c_uint},
+    ffi::{CString, OsStr, c_uint},
     fs::{self, File},
     io::{self, IsTerminal},
-    os::{fd::AsRawFd, unix::ffi::OsStrExt, unix::process::CommandExt},
+    os::{
+        fd::{AsRawFd, FromRawFd, OwnedFd},
+        unix::ffi::OsStrExt,
+        unix::process::CommandExt,
+    },
     path::Path,
     process::{Command, Stdio},
     sync::{Arc, Mutex},
@@ -319,7 +323,7 @@ fn enter_mount_namespace(pid: &str) -> eyre::Result<()> {
 }
 
 struct Mounter {
-    rootfd: c_int,
+    rootfd: OwnedFd,
 }
 
 impl Mounter {
@@ -331,6 +335,7 @@ impl Mounter {
                 &root_ffi,
                 libc::OPEN_TREE_CLONE | libc::OPEN_TREE_CLOEXEC,
             )
+            .map(|fd| OwnedFd::from_raw_fd(fd))
         }
         .context("open_tree")?;
         Ok(Self { rootfd })
@@ -340,13 +345,14 @@ impl Mounter {
         let sub_ffi = CString::new(sub.as_os_str().as_bytes())?;
         unsafe {
             let tree = crate::linux::open_tree(
-                self.rootfd,
+                self.rootfd.as_raw_fd(),
                 &sub_ffi,
                 libc::OPEN_TREE_CLONE | libc::OPEN_TREE_CLOEXEC,
             )
+            .map(|fd| OwnedFd::from_raw_fd(fd))
             .context("open_tree on subtree")?;
             crate::linux::mount_setattr(
-                tree,
+                tree.as_raw_fd(),
                 c"",
                 libc::AT_EMPTY_PATH as c_uint,
                 &mut libc::mount_attr {
@@ -358,9 +364,9 @@ impl Mounter {
             )
             .context("mount_setattr readonly")?;
             crate::linux::move_mount(
-                tree,
+                tree.as_raw_fd(),
                 c"",
-                self.rootfd,
+                self.rootfd.as_raw_fd(),
                 &sub_ffi,
                 libc::MOVE_MOUNT_F_EMPTY_PATH,
             )
@@ -372,7 +378,7 @@ impl Mounter {
     fn make_self_readonly(&mut self) -> eyre::Result<()> {
         unsafe {
             crate::linux::mount_setattr(
-                self.rootfd,
+                self.rootfd.as_raw_fd(),
                 c"",
                 libc::AT_EMPTY_PATH as c_uint,
                 &mut libc::mount_attr {
@@ -391,7 +397,7 @@ impl Mounter {
         let dest = CString::new(dest.as_os_str().as_bytes())?;
         unsafe {
             crate::linux::move_mount(
-                self.rootfd,
+                self.rootfd.as_raw_fd(),
                 c"",
                 libc::AT_FDCWD,
                 &dest,
