@@ -348,7 +348,10 @@ impl Mounter {
                 self.rootfd.as_raw_fd(),
                 &sub_ffi,
                 libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC,
-                0,
+                libc::RESOLVE_BENEATH
+                    | libc::RESOLVE_NO_XDEV
+                    | libc::RESOLVE_NO_MAGICLINKS
+                    | libc::RESOLVE_NO_SYMLINKS,
             )
             .map(|fd| OwnedFd::from_raw_fd(fd))
             .with_context(|| format!("openat2 {}", sub.display()))?;
