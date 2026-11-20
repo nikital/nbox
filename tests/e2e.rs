@@ -181,6 +181,7 @@ fn nbox_in(proj: &Path, args: &[&str], stdin: &str) -> Output {
         .current_dir(proj)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()
         .expect("spawn nbox");
     let mut stdin_stream = child.stdin.take().unwrap();
@@ -315,24 +316,11 @@ fn system_tests(env: &TestEnv) {
         // ---- .git read-only, drift detection, stop/restart ----
         fs::create_dir_all(proj.join(".git")).unwrap();
         fs::create_dir_all(proj.join("sub/.git")).unwrap();
-
-        assert!(
-            !nbox(&proj, &["touch", ".git/x"]).status.success(),
-            ".git should be read-only"
-        );
-
-        assert!(
-            nbox(&proj, &["touch", "made-by-container"])
-                .status
-                .success(),
-            "project dir should be writable"
-        );
-        assert!(proj.join("made-by-container").exists());
+        fs::create_dir_all(proj.join("other/.git")).unwrap();
 
         // New .git dir after create → drift is refused.
-        fs::create_dir_all(proj.join("other/.git")).unwrap();
         let out = nbox(&proj, &["true"]);
-        assert!(!out.status.success(), "drift should be refused");
+        assert!(!out.status.success(), "new .git should be refused");
         let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
         assert_contains!("mounts changed", &stderr);
 
@@ -341,9 +329,21 @@ fn system_tests(env: &TestEnv) {
 
         assert!(nbox(&proj, &["true"]).status.success(), "nbox after stop");
         assert!(
-            !nbox(&proj, &["touch", "other/.git/x"]).status.success(),
-            "new .git should also be read-only"
+            !nbox(&proj, &["touch", ".git/x"]).status.success(),
+            ".git should be read-only"
         );
+        assert!(
+            !nbox(&proj, &["touch", "sub/.git/x"]).status.success(),
+            "nested .git should also be read-only"
+        );
+
+        let out = nbox(&proj, &["touch", "made-by-container"]);
+        assert!(
+            out.status.success(),
+            "project dir should be writable: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(proj.join("made-by-container").exists());
     }
 
     {
