@@ -1,14 +1,14 @@
 FROM registry.fedoraproject.org/fedora-toolbox:44
-ARG USER
-ARG UID
-ARG HOME
+ARG NBOX_USER
+ARG NBOX_UID
+ARG NBOX_HOME
 
 # Reinstall shadow-utils because the fedora image doesn't have setuid capability...
 RUN dnf reinstall -y shadow-utils && \
     dnf clean all
 
-RUN useradd -u $UID -d $HOME -m $USER && \
-    echo "$USER ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/$USER && \
-    chmod 440 /etc/sudoers.d/$USER && \
-    echo "$USER:2000:63000" > /etc/subuid && \
-    echo "$USER:2000:63000" > /etc/subgid
+RUN useradd -u $NBOX_UID -d $NBOX_HOME -m $NBOX_USER && \
+    echo "$NBOX_USER ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/$NBOX_USER && \
+    chmod 440 /etc/sudoers.d/$NBOX_USER && \
+    echo "$NBOX_USER:2000:63000" > /etc/subuid && \
+    echo "$NBOX_USER:2000:63000" > /etc/subgid

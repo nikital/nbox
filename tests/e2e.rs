@@ -48,9 +48,9 @@ fn build_images(env: &TestEnv) {
     fs::create_dir_all(&base_dir).expect("create mylocal_base image dir");
     let base_containerfile = concat!(
         "FROM localhost/fedora-toolbox:nbox\n",
-        "ARG USER\n",
-        "ARG UID\n",
-        "ARG HOME\n",
+        "ARG NBOX_USER\n",
+        "ARG NBOX_UID\n",
+        "ARG NBOX_HOME\n",
         "RUN echo base >> /etc/mylocal-test\n",
     );
     fs::write(base_dir.join("Containerfile"), base_containerfile)
@@ -61,9 +61,9 @@ fn build_images(env: &TestEnv) {
     fs::create_dir_all(&local_dir).expect("create mylocal image dir");
     let local_containerfile = concat!(
         "FROM localhost/mylocal_base:nbox\n",
-        "ARG USER\n",
-        "ARG UID\n",
-        "ARG HOME\n",
+        "ARG NBOX_USER\n",
+        "ARG NBOX_UID\n",
+        "ARG NBOX_HOME\n",
         "RUN echo mylocal >> /etc/mylocal-test\n",
     );
     fs::write(local_dir.join("Containerfile"), local_containerfile)

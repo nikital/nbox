@@ -94,11 +94,11 @@ fn build_recursive(images: &BTreeMap<String, Image>, item: &Image) -> eyre::Resu
     let mut cmd = Command::new("podman");
     cmd.args(["build"])
         .arg("--build-arg")
-        .arg(cat("USER=", &pwd.pw_name))
+        .arg(cat("NBOX_USER=", &pwd.pw_name))
         .arg("--build-arg")
-        .arg(cat("HOME=", &pwd.pw_dir))
+        .arg(cat("NBOX_HOME=", &pwd.pw_dir))
         .arg("--build-arg")
-        .arg("UID=".to_string() + &pwd.pw_uid.to_string())
+        .arg("NBOX_UID=".to_string() + &pwd.pw_uid.to_string())
         .args(["-t", &(item.name.clone() + ":nbox")]);
 
     let status = match &item.source {

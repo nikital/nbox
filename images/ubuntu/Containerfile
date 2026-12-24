@@ -1,7 +1,7 @@
 FROM docker.io/library/ubuntu:26.04
-ARG USER
-ARG UID
-ARG HOME
+ARG NBOX_USER
+ARG NBOX_UID
+ARG NBOX_HOME
 
 # Disable apt sandbox, not sure why it doesn't work but it's not important.
 RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99no-sandbox && \
@@ -10,9 +10,9 @@ RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99no-sandbox && \
     rm -rf /var/lib/apt/lists/*
 
 # Ubuntu ships a default 'ubuntu' user at UID 1000
-RUN userdel -r $(getent passwd $UID | cut -d: -f1) 2>/dev/null; \
-    useradd -u $UID -d $HOME -m $USER && \
-    echo "$USER ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/$USER && \
-    chmod 440 /etc/sudoers.d/$USER && \
-    echo "$USER:2000:63000" > /etc/subuid && \
-    echo "$USER:2000:63000" > /etc/subgid
+RUN userdel -r $(getent passwd $NBOX_UID | cut -d: -f1) 2>/dev/null; \
+    useradd -u $NBOX_UID -d $NBOX_HOME -m $NBOX_USER && \
+    echo "$NBOX_USER ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/$NBOX_USER && \
+    chmod 440 /etc/sudoers.d/$NBOX_USER && \
+    echo "$NBOX_USER:2000:63000" > /etc/subuid && \
+    echo "$NBOX_USER:2000:63000" > /etc/subgid
