@@ -1,4 +1,4 @@
-FROM registry.fedoraproject.org/fedora-toolbox:44
+FROM registry.fedoraproject.org/fedora-toolbox:45
 ARG NBOX_USER
 ARG NBOX_UID
 ARG NBOX_HOME
