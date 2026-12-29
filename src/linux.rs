@@ -42,6 +42,18 @@ pub(crate) unsafe fn openat2(
     }
 }
 
+pub(crate) unsafe fn fstat(fd: c_int) -> io::Result<libc::stat> {
+    let mut buf: libc::stat = unsafe { std::mem::zeroed() };
+    unsafe {
+        let ret = libc::fstat(fd, &raw mut buf);
+        if ret < 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(buf)
+        }
+    }
+}
+
 pub(crate) unsafe fn mount_setattr(
     dirfd: c_int,
     path: &CStr,

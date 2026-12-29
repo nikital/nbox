@@ -318,6 +318,12 @@ fn system_tests(env: &TestEnv) {
         fs::create_dir_all(proj.join(".git")).unwrap();
         fs::create_dir_all(proj.join("sub/.git")).unwrap();
         fs::create_dir_all(proj.join("other/.git")).unwrap();
+        fs::create_dir_all(proj.join("worktree")).unwrap();
+        fs::write(
+            proj.join("worktree/.git"),
+            "gitdir: /home/.git/worktrees/wt1\n",
+        )
+        .unwrap();
 
         // New .git dir after create → drift is refused.
         let out = nbox(&proj, &["true"]);
@@ -348,7 +354,7 @@ fn system_tests(env: &TestEnv) {
     }
 
     {
-        // ---- .git must be a directory ----
+        // ---- .git must be a directory or file ----
         let symlink_proj = tmp.join("git-symlink-proj");
         fs::create_dir_all(&symlink_proj).unwrap();
         let symlink_proj_str = symlink_proj.to_str().unwrap();
@@ -361,7 +367,7 @@ fn system_tests(env: &TestEnv) {
         let out = nbox(&symlink_proj, &["true"]);
         assert!(!out.status.success(), ".git symlink should be refused");
         let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-        assert_contains!("refusing .git that is not a directory", &stderr);
+        assert_contains!("refusing .git that is not a directory or file", &stderr);
 
         manage_ok(&["delete", symlink_proj_str]);
     }

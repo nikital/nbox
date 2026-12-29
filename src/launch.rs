@@ -149,13 +149,13 @@ fn discover_ro_mounts(root: &Path) -> eyre::Result<BTreeSet<String>> {
                     return ignore::WalkState::Continue;
                 }
                 match entry.file_type() {
-                    Some(t) if t.is_dir() => {
+                    Some(t) if t.is_dir() || t.is_file() => {
                         found.lock().unwrap().push(entry.path().to_path_buf());
                         ignore::WalkState::Skip
                     }
                     _ => {
                         *err.lock().unwrap() = Some(eyre!(
-                            "refusing .git that is not a directory at {}",
+                            "refusing .git that is not a directory or file at {}",
                             entry.path().display()
                         ));
                         ignore::WalkState::Quit
@@ -355,7 +355,7 @@ impl Mounter {
             let subfd = crate::linux::openat2(
                 self.rootfd.as_raw_fd(),
                 &sub_ffi,
-                libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC,
+                libc::O_PATH | libc::O_CLOEXEC,
                 libc::RESOLVE_BENEATH
                     | libc::RESOLVE_NO_XDEV
                     | libc::RESOLVE_NO_MAGICLINKS
@@ -363,6 +363,16 @@ impl Mounter {
             )
             .map(|fd| OwnedFd::from_raw_fd(fd))
             .with_context(|| format!("openat2 {}", sub.display()))?;
+
+            {
+                let stat = crate::linux::fstat(subfd.as_raw_fd())
+                    .with_context(|| format!("fstat {}", sub.display()))?;
+                let mode = stat.st_mode & libc::S_IFMT;
+                if (mode & (libc::S_IFREG | libc::S_IFDIR)) == 0 {
+                    return Err(eyre!("not file or directory: {}", sub.display()));
+                }
+            }
+
             let tree = crate::linux::open_tree(
                 subfd.as_raw_fd(),
                 c"",
