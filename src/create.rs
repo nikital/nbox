@@ -48,6 +48,7 @@ pub(crate) fn create(path: PathBuf, podman: bool, image: Option<String>) -> eyre
     command.args(["--name", &name]);
     command.args(["--init"]);
     command.args(["--userns", "keep-id"]);
+    command.args(["--group-add", "keep-groups"]);
     command.args(["--security-opt", "label=disable"]);
     command.args(["--network", "pasta:-t,auto,-u,auto,-T,auto,-U,auto"]);
     command.args(["--tmpfs", "/tmp"]);
